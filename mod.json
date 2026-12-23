@@ -1,0 +1,63 @@
+{
+  "geode": "5.11.2",
+  "gd": {
+    "win": "2.2081",
+    "android": "2.2081",
+    "mac": "2.2081",
+    "ios": "2.2081"
+  },
+  "resources": {
+    "files": [
+      "resources/*.png"
+    ]
+  },
+  "version": "v1.3.0",
+  "id": "ezayis22.gd-coach",
+  "name": "GD Coach",
+  "developer": "ezayis22",
+  "description": "A Geometry Dash coach that finds where you choke and walks you through it.",
+  "settings": {
+    "button-size": {
+      "type": "int",
+      "name": "Button size",
+      "description": "Size of the pause menu buttons.",
+      "default": 44,
+      "min": 30,
+      "max": 70
+    },
+    "min-runs": {
+      "type": "int",
+      "name": "Runs before review",
+      "description": "Runs needed before the coach gives advice.",
+      "default": 20,
+      "min": 5,
+      "max": 100
+    },
+    "choke-percent": {
+      "type": "int",
+      "name": "Choke zone starts at",
+      "description": "Deaths past this percent count as choking.",
+      "default": 60,
+      "min": 30,
+      "max": 90
+    },
+    "show-line": {
+      "type": "bool",
+      "name": "Coach lines",
+      "description": "Show your coach's line under the stats.",
+      "default": true
+    },
+    "run-ratings": {
+      "type": "bool",
+      "name": "Run ratings",
+      "description": "Comment on great runs and chokes.",
+      "default": true
+    },
+    "session-review": {
+      "type": "bool",
+      "name": "Session review",
+      "description": "Sum up your runs when you leave a level.",
+      "default": true
+    }
+  }
+}
