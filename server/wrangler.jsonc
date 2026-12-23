@@ -1,0 +1,17 @@
+{
+  "name": "gd-coach-ai",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "ai": { "binding": "AI" },
+  "durable_objects": { "bindings": [{ "name": "LIMITER", "class_name": "Limiter" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Limiter"] }],
+  "vars": {
+    "MODEL": "@cf/google/gemma-4-26b-a4b-it",
+    // replies per player per day
+    "PLAYER_DAILY": "20",
+    // replies for everyone together per day, kept under Cloudflare's free allowance
+    "TOTAL_DAILY": "600"
+  }
+}

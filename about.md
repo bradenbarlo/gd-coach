@@ -9,6 +9,7 @@
 - **Walkthrough:** your hardest parts one page at a time, with tips for that game mode.
 - **Stats:** a death-rate graph, a session progress graph and a practice plan.
 - **Coach chat:** ask about game modes, choking, practice or timing from the main menu. Replies are prewritten, so it works offline.
+- **Zoink AI:** Zoink can answer your own questions using your run stats. It is an AI, not the real Zoink. It needs internet, has a daily limit, and sends your chat messages and last level's stats to the mod's server and Cloudflare's AI. You can turn it off in the settings.
 
 ## How it helps you improve
 

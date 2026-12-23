@@ -11,7 +11,7 @@
       "resources/*.png"
     ]
   },
-  "version": "v1.3.0",
+  "version": "v1.4.0",
   "id": "bradenbarlo.gd-coach",
   "name": "GD Coach",
   "developer": "bradenbarlo",
@@ -57,6 +57,12 @@
       "type": "bool",
       "name": "Session review",
       "description": "Sum up your runs when you leave a level.",
+      "default": true
+    },
+    "zoink-ai": {
+      "type": "bool",
+      "name": "Zoink AI",
+      "description": "Let Zoink answer with AI. Sends your chat messages and last level's stats online. Turn off for prewritten replies.",
       "default": true
     }
   }

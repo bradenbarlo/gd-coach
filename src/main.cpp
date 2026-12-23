@@ -6,6 +6,8 @@
 #include <Geode/ui/TextInput.hpp>
 #include <Geode/ui/MDTextArea.hpp>
 #include <Geode/ui/Notification.hpp>
+#include <Geode/utils/async.hpp>
+#include <Geode/utils/web.hpp>
 #include <random>
 #include <map>
 
@@ -1531,11 +1533,17 @@ static const Topic TOPICS[] = {
     {"love|like|favorite", {"Play what you enjoy. You practice more that way.", "Nice. What do you like about it?"}},
 };
 
+// lowercase with no punctuation, so keywords are easy to find
+static std::string plainWords(std::string const& message) {
+    auto q = " " + geode::utils::string::toLower(message) + " ";
+    for (auto& ch : q) if (std::ispunct(static_cast<unsigned char>(ch))) ch = ' ';
+    return q;
+}
+
 static std::string coachReply(std::string const& message) {
     static int last = -1;
     static std::mt19937 rng(std::random_device{}());
-    auto q = " " + geode::utils::string::toLower(message) + " ";
-    for (auto& ch : q) if (std::ispunct(static_cast<unsigned char>(ch))) ch = ' ';
+    auto q = plainWords(message);
 
     auto data = dataReply(q);
     if (!data.empty()) return data;
@@ -1573,19 +1581,58 @@ static std::string chatTag() {
     return std::string(" ") + voiceOf(currentCoach()).chat;
 }
 
+// ===== Zoink's AI chat. The server is in the server folder. =====
+// Leave this empty to turn the AI off for everyone.
+static constexpr std::string_view AI_URL = "https://gd-coach-ai.bradenbarlo.workers.dev/chat";
+
+static bool usesAI(Coach const& c) {
+    return !AI_URL.empty() && std::string_view(c.id) == "Zoink" && Mod::get()->getSettingValue<bool>("zoink-ai");
+}
+
+// What the AI gets to know about your last level
+static matjson::Value aiStats(std::string const& message) {
+    auto stats = matjson::Value::object();
+    auto key = lastKey();
+    if (key.empty()) return stats;
+    stats["level"] = Mod::get()->getSavedValue<std::string>("name-" + key);
+    auto runs = allRuns(key);
+    stats["runs"] = static_cast<int>(runs.size());
+    if (!runs.empty()) stats["best"] = *std::max_element(runs.begin(), runs.end());
+    if (int worst = worstSection(key); worst >= 0) {
+        stats["hardFrom"] = worst * 5;
+        stats["mode"] = modeName(loadMap(key)[worst * 5]);
+    }
+    stats["notes"] = dataReply(plainWords(message));
+    return stats;
+}
+
+// Shown before a prewritten reply when the AI can't answer
+static std::string aiProblem(web::WebResponse const& res) {
+    std::string error;
+    if (auto json = res.json()) error = json.unwrap()["error"].asString().unwrapOr("");
+    if (error == "player_limit") return "(That's all your AI replies for today. More tomorrow!)";
+    if (error == "daily_limit") return "(Zoink's AI is done for today. More tomorrow!)";
+    if (error == "slow_down") return "(Too fast! Wait a few seconds between messages.)";
+    return "(Couldn't reach the AI, so here's a normal reply.)";
+}
+
 class CoachChat : public Popup {
     TextInput* m_input = nullptr;
     CCNode* m_text = nullptr;
+    // closing the chat cancels the request
+    async::TaskHolder<web::WebResponse> m_request;
+    std::vector<std::pair<std::string, std::string>> m_history;
 
     bool init() {
         if (!Popup::init(420.f, 260.f)) return false;
         auto& c = currentCoach();
-        this->setTitle(fmt::format("Chat with {}", c.name).c_str());
+        bool ai = usesAI(c);
+        this->setTitle(fmt::format("Chat with {}{}", c.name, ai ? " (AI)" : "").c_str());
         auto size = m_mainLayer->getContentSize();
 
         m_input = TextInput::create(280.f, "Ask about a strategy", "chatFont.fnt");
         m_input->setCommonFilter(CommonFilter::Any);
-        m_input->setMaxCharCount(60);
+        m_input->setMaxCharCount(ai ? 150 : 60);
         m_input->setPosition({size.width / 2 - 40.f, 35.f});
         m_mainLayer->addChild(m_input);
 
@@ -1605,6 +1652,7 @@ class CoachChat : public Popup {
         }
 
         std::string greeting = voiceOf(c).greet;
+        if (ai) greeting += "\n\nThis is an AI, not the real Zoink. It can be wrong. Your messages and level stats are sent online to get replies, so don't share personal info.";
         auto best = Mod::get()->getSavedValue<std::string>("last-best");
         if (!best.empty()) greeting += "\n\n" + best;
         auto session = Mod::get()->getSavedValue<std::string>("last-session");
@@ -1654,9 +1702,41 @@ class CoachChat : public Popup {
 
     void onSend(CCObject*) {
         std::string message = m_input->getString();
-        if (message.empty()) return;
+        if (message.empty() || m_request.isPending()) return;
+        if (usesAI(currentCoach())) return this->askAI(message);
         this->say("You: " + message + "\n\n" + currentCoach().name + ": " + coachReply(message) + chatTag());
         m_input->setString("");
+    }
+
+    void askAI(std::string const& message) {
+        m_input->setString("");
+        this->say("You: " + message + "\n\nZoink is thinking...");
+
+        auto history = matjson::Value::array();
+        for (auto& [role, text] : m_history) {
+            history.push(matjson::makeObject({{"role", role}, {"text", text}}));
+        }
+        auto req = web::WebRequest();
+        req.timeout(std::chrono::seconds(15));
+        req.bodyJSON(matjson::makeObject({
+            {"message", message}, {"history", history}, {"stats", aiStats(message)}
+        }));
+
+        m_request.spawn(req.post(std::string(AI_URL)), [this, message](web::WebResponse res) {
+            std::string reply;
+            if (res.ok()) {
+                if (auto json = res.json()) reply = json.unwrap()["reply"].asString().unwrapOr("");
+            }
+            if (reply.empty()) {
+                log::warn("Zoink AI failed with code {}", res.code());
+                this->say("You: " + message + "\n\n" + aiProblem(res) + "\n\nZoink: " + coachReply(message));
+                return;
+            }
+            m_history.emplace_back("user", message);
+            m_history.emplace_back("coach", reply);
+            if (m_history.size() > 6) m_history.erase(m_history.begin(), m_history.end() - 6);
+            this->say("You: " + message + "\n\nZoink: " + reply);
+        });
     }
 
 public:
