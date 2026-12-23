@@ -12,9 +12,9 @@
     ]
   },
   "version": "v1.3.0",
-  "id": "ezayis22.gd-coach",
+  "id": "bradenbarlo.gd-coach",
   "name": "GD Coach",
-  "developer": "ezayis22",
+  "developer": "bradenbarlo",
   "description": "A Geometry Dash coach that finds where you choke and walks you through it.",
   "settings": {
     "button-size": {
